@@ -2,9 +2,10 @@
 # ────────────────────────────────────────────────────────
 # GitHub AI Trending 日报 — LaunchAgent 管理脚本
 # 用法:
-#   ./setup_launchd.sh install   安装并启用定时任务（每天 10:00 执行）
-#   ./setup_launchd.sh uninstall 移除定时任务
-#   ./setup_launchd.sh status    查看任务状态
+#   ./setup_launchd.sh install          安装定时任务（默认每天 10:00）
+#   ./setup_launchd.sh install 08:00    安装定时任务（自定义时间）
+#   ./setup_launchd.sh uninstall        移除定时任务
+#   ./setup_launchd.sh status           查看任务状态
 # ────────────────────────────────────────────────────────
 
 set -euo pipefail
@@ -15,14 +16,41 @@ PLIST_PATH="$HOME/Library/LaunchAgents/${LABEL}.plist"
 # 项目路径（脚本所在目录的上一级）
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-PYTHON_BIN="$(command -v python3)"
 MAIN_SCRIPT="${SCRIPT_DIR}/github_ai_trending.py"
 
 LOG_STDOUT="${SCRIPT_DIR}/github_ai_trending_stdout.log"
 LOG_STDERR="${SCRIPT_DIR}/github_ai_trending_stderr.log"
 
+# 查找 Python 路径：优先 pyenv，其次系统
+find_python() {
+    local pyenv_python="$HOME/.pyenv/shims/python3"
+    if [ -x "$pyenv_python" ]; then
+        # 解析 pyenv 实际路径
+        local real_python
+        real_python="$(PYENV_VERSION= pyenv which python3 2>/dev/null || true)"
+        if [ -n "$real_python" ] && [ -x "$real_python" ]; then
+            echo "$real_python"
+            return
+        fi
+    fi
+    command -v python3
+}
+
+PYTHON_BIN="$(find_python)"
+
 # ── 安装 ──────────────────────────────────────────────
 install() {
+    local time_arg="${1:-10:00}"
+
+    # 解析 HH:MM 格式
+    if [[ ! "$time_arg" =~ ^([0-1]?[0-9]|2[0-3]):([0-5][0-9])$ ]]; then
+        echo "❌ 时间格式错误: $time_arg（应为 HH:MM，如 08:00 或 23:30）"
+        exit 1
+    fi
+
+    local hour=$((10#${BASH_REMATCH[1]}))
+    local minute=$((10#${BASH_REMATCH[2]}))
+
     # 确保 LaunchAgents 目录存在
     mkdir -p "$HOME/Library/LaunchAgents"
 
@@ -57,13 +85,12 @@ install() {
         <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
     </dict>
 
-    <!-- 每天 10:00 执行 -->
     <key>StartCalendarInterval</key>
     <dict>
         <key>Hour</key>
-        <integer>10</integer>
+        <integer>${hour}</integer>
         <key>Minute</key>
-        <integer>0</integer>
+        <integer>${minute}</integer>
     </dict>
 
     <key>StandardOutPath</key>
@@ -78,12 +105,12 @@ EOF
     # 加载任务
     launchctl bootstrap "gui/$(id -u)" "$PLIST_PATH"
 
-    echo "✅ 定时任务已安装并启用"
-    echo "   Plist: $PLIST_PATH"
-    echo "   计划:  每天 10:00 自动执行"
-    echo "   日志:  $LOG_STDOUT"
-    echo ""
-    echo "提示: 如果电脑在 10:00 处于休眠/关机状态，唤醒后会自动补执行。"
+    printf "✅ 定时任务已安装并启用\n"
+    printf "   Python:  %s\n" "$PYTHON_BIN"
+    printf "   Plist:   %s\n" "$PLIST_PATH"
+    printf "   计划:    每天 %02d:%02d 自动执行\n" "$hour" "$minute"
+    printf "   日志:    %s\n\n" "$LOG_STDOUT"
+    echo "提示: 如果电脑在指定时间处于休眠/关机状态，唤醒后会自动补执行。"
 }
 
 # ── 卸载 ──────────────────────────────────────────────
@@ -124,7 +151,7 @@ status() {
 # ── 入口 ──────────────────────────────────────────────
 case "${1:-}" in
     install)
-        install
+        install "${2:-10:00}"
         ;;
     uninstall)
         uninstall
@@ -133,7 +160,11 @@ case "${1:-}" in
         status
         ;;
     *)
-        echo "用法: $0 {install|uninstall|status}"
+        echo "用法: $0 {install [HH:MM]|uninstall|status}"
+        echo "  install          安装定时任务（默认 10:00）"
+        echo "  install 08:00    自定义执行时间"
+        echo "  uninstall        移除定时任务"
+        echo "  status           查看任务状态"
         exit 1
         ;;
 esac
