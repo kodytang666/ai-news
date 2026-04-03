@@ -45,3 +45,20 @@
 2026-03-30 14:18:48 [INFO] 未检测到 OPENAI_API_KEY，项目描述将保留原文
 2026-03-30 14:19:02 [INFO] 共找到 20 个 AI 相关项目（限制前 20）
 2026-03-30 14:19:31 [INFO] 文件已写入：/Users/tangxingwang/Desktop/ai-news/github-trending/2026-03-30.md
+2026-03-31 10:12:59 [INFO] 开始抓取 GitHub AI Trending 项目
+2026-03-31 10:12:59 [INFO] 未检测到 OPENAI_API_KEY，项目描述将保留原文
+2026-03-31 10:13:36 [INFO] 共找到 20 个 AI 相关项目（限制前 20）
+2026-03-31 10:26:05 [INFO] 文件已写入：/Users/tangxingwang/Desktop/ai-news/github-trending/2026-03-31.md
+2026-04-01 10:22:59 [INFO] 开始抓取 GitHub AI Trending 项目
+2026-04-01 10:22:59 [INFO] 未检测到 OPENAI_API_KEY，项目描述将保留原文
+2026-04-01 10:23:41 [INFO] 共找到 20 个 AI 相关项目（限制前 20）
+2026-04-01 10:24:40 [INFO] 文件已写入：/Users/tangxingwang/Desktop/ai-news/github-trending/2026-04-01.md
+2026-04-02 10:08:21 [INFO] 开始抓取 GitHub AI Trending 项目
+2026-04-02 10:08:21 [INFO] 未检测到 OPENAI_API_KEY，项目描述将保留原文
+2026-04-02 10:08:54 [WARNING] 请求失败 https://github.com/trending?since=daily&spoken_language_code=: HTTPSConnectionPool(host='github.com', port=443): Read timed out.
+2026-04-02 10:09:13 [INFO] 共找到 20 个 AI 相关项目（限制前 20）
+2026-04-02 10:09:55 [INFO] 文件已写入：/Users/tangxingwang/Desktop/ai-news/github-trending/2026-04-02.md
+2026-04-03 10:15:46 [INFO] 开始抓取 GitHub AI Trending 项目
+2026-04-03 10:15:46 [INFO] 未检测到 OPENAI_API_KEY，项目描述将保留原文
+2026-04-03 10:15:54 [INFO] 共找到 20 个 AI 相关项目（限制前 20）
+2026-04-03 10:16:23 [INFO] 文件已写入：/Users/tangxingwang/Desktop/ai-news/github-trending/2026-04-03.md

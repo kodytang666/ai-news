@@ -37,15 +37,22 @@ python scripts/github_ai_trending.py
 
 ## 定时任务（LaunchAgent）
 
-使用 `scripts/setup_launchd.sh` 管理定时任务，默认每天 **10:00** 自动执行。
+使用 `scripts/setup_launchd.sh` 管理定时任务，默认每天 **10:00** 自动执行，也支持自定义执行时间。
 
 ### 安装定时任务
 
 ```bash
+# 默认每天 10:00
 ./scripts/setup_launchd.sh install
+
+# 自定义时间（例如每天 8:00）
+./scripts/setup_launchd.sh install 08:00
+
+# 每天 23:30 执行
+./scripts/setup_launchd.sh install 23:30
 ```
 
-安装后，即使电脑在 10:00 处于休眠状态，唤醒后也会自动补执行。
+安装后，即使电脑在指定时间处于休眠状态，唤醒后也会自动补执行。
 
 ### 查看状态
 
