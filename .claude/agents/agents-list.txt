@@ -7,8 +7,6 @@ Agent 介绍列表（共 24 个）
 01    Agents Orchestrator                   自主管理完整开发流水线，协调多个专家 Agent      需要从需求规格到生产部署的端到端自动化工作流时
 02    code-reviewer                         对完成的项目步骤进行代码审查和计划对齐检查      主要项目步骤完成后需要对照计划验证质量时
 04    AI Engineer                           AI/ML 模型开发、部署和生产系统集成             涉及机器学习、AI 功能开发或数据管道构建时
-05    Jira Workflow Steward                 强制执行 Jira 关联的 Git 工作流和分支策略       需要规范化项目交付流程和可追踪提交管理时
-06    Autonomous Optimization Architect     持续测试 API 性能并执行财务和安全限制           需要自动化 API 性能监控和成本控制时
 07    Backend Architect                     后端架构设计、数据库架构和 API 开发             需要设计可扩展后端系统、数据库或 API 时
 08    Data Engineer                         构建数据管道、湖仓架构和数据基础设施            涉及 ETL/ELT、Spark、dbt 等数据工程任务时
 09    DevOps Automator                      基础设施自动化、CI/CD 流水线和云运维            需要 CI/CD 配置、基础设施自动化或云部署时
