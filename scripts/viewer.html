@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub AI 热门项目日报</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --card: #fff; --border: #d0d7de; --text: #1f2328;
+    --muted: #656d76; --link: #0969da; --accent: #fb8500; --danger: #cf222e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--card);
+    border-bottom: 1px solid var(--border); padding: 12px 20px;
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+  }
+  header h1 { font-size: 16px; margin: 0; margin-right: auto; }
+  select { font-size: 14px; padding: 5px 8px; border: 1px solid var(--border);
+    border-radius: 6px; background: #fff; }
+  #searchBox { font-size: 14px; padding: 5px 10px; border: 1px solid var(--border);
+    border-radius: 6px; background: #fff; width: 220px; }
+  #searchBox:focus { outline: none; border-color: var(--link); }
+  label.chk { font-size: 14px; color: var(--muted); cursor: pointer;
+    user-select: none; display: inline-flex; align-items: center; gap: 5px; }
+  .count { font-size: 13px; color: var(--muted); }
+  main { max-width: 860px; margin: 0 auto; padding: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 18px; margin-bottom: 14px;
+    position: relative;
+  }
+  .card.starred { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card .top { display: flex; align-items: flex-start; gap: 10px; }
+  .rank { color: var(--muted); font-weight: 700; font-size: 14px; min-width: 26px; }
+  .name { font-size: 16px; font-weight: 600; flex: 1; word-break: break-all; }
+  .name a { color: var(--link); text-decoration: none; }
+  .name a:hover { text-decoration: underline; }
+  .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .btn {
+    border: 1px solid var(--border); background: #fff; cursor: pointer;
+    border-radius: 6px; padding: 4px 9px; font-size: 14px; line-height: 1.2;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn.star.on { color: var(--accent); border-color: var(--accent); }
+  .btn.del:hover { color: var(--danger); border-color: var(--danger); }
+  .desc { color: var(--text); margin: 10px 0 0; font-size: 14px; }
+  .meta { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+  .pill { background: #eaeef2; color: var(--muted); border-radius: 20px; padding: 2px 10px; }
+  .pill.today { background: #dafbe1; color: #1a7f37; }
+  .pill.score { background: var(--accent); color: #fff; font-weight: 700; flex-shrink: 0; }
+  .tags { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+  .card.deleted-view { opacity: .55; border-style: dashed; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 GitHub AI 热门项目日报</h1>
+  <select id="fileSel" title="选择日期"></select>
+  <select id="sortSel" title="排序">
+    <option value="date">最近上榜</option>
+    <option value="score">最高积分</option>
+    <option value="stars">最高 Star</option>
+  </select>
+  <input type="text" id="searchBox" placeholder="🔍 模糊搜索名称/简介/标签" />
+  <label class="chk"><input type="checkbox" id="onlyStar"> 只看加星</label>
+  <label class="chk"><input type="checkbox" id="showDeleted"> 显示已删除</label>
+  <span class="count" id="count"></span>
+</header>
+<main id="list"></main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const RANKING = "__ranking__";
+let projects = [];     // 当前视图的项目
+let state = {};        // { "date::url": {starred, deleted} }
+let curDate = "";      // 当前日期，或 RANKING
+
+const keyOf = (p) => `${curDate}::${p.url}`;
+const st = (p) => state[keyOf(p)] || {};
+// 某 url 是否在任意一天被加星（积分榜用）
+const starredAnyDay = (url) =>
+  Object.entries(state).some(([k, v]) => v.starred && k.endsWith("::" + url));
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+async function init() {
+  state = await api("/api/state");
+  const files = await api("/api/files");
+  const sel = $("#fileSel");
+  const opts = [`<option value="${RANKING}">🏆 近30天积分榜</option>`]
+    .concat(files.map(d => `<option value="${d}">${d}</option>`));
+  sel.innerHTML = opts.join("");
+  sel.value = RANKING;
+  await loadDate(RANKING);
+  sel.onchange = () => loadDate(sel.value);
+  $("#onlyStar").onchange = rerender;
+  $("#showDeleted").onchange = rerender;
+  $("#sortSel").onchange = rerender;
+  $("#searchBox").oninput = rerender;
+}
+
+// 模糊匹配：忽略大小写的连续子串匹配
+function fuzzyMatch(query, text) {
+  if (!query) return true;
+  return String(text || "").toLowerCase().includes(query.toLowerCase());
+}
+
+function matchesSearch(p) {
+  const q = $("#searchBox").value.trim();
+  if (!q) return true;
+  const haystack = [p.name, p.desc, p.tags, p.language].join(" ");
+  return fuzzyMatch(q, haystack);
+}
+
+async function loadDate(date) {
+  curDate = date;
+  const url = date === RANKING ? "/api/ranking" : `/api/report?date=${encodeURIComponent(date)}`;
+  const data = await api(url);
+  projects = data.projects || [];
+  window._rankMeta = date === RANKING ? data : null;
+  rerender();
+}
+
+function rerender() {
+  const isRank = curDate === RANKING;
+  // 积分榜模式下「显示已删除」无意义；排序仅积分榜可用
+  $("#showDeleted").closest("label").style.display = isRank ? "none" : "";
+  $("#sortSel").style.display = isRank ? "" : "none";
+  if (isRank) renderRanking();
+  else render();
+}
+
+function renderRanking() {
+  const onlyStar = $("#onlyStar").checked;
+  const list = $("#list");
+  const meta = window._rankMeta || {};
+  const visible = projects.filter(p =>
+    (!onlyStar || starredAnyDay(p.url)) && matchesSearch(p));
+
+  // 排序：最近上榜(按最近日期，同日按积分) / 最高积分 / 最高 Star
+  const sortBy = $("#sortSel").value;
+  if (sortBy === "date") {
+    visible.sort((a, b) =>
+      a.latest_date < b.latest_date ? 1 :
+      a.latest_date > b.latest_date ? -1 : b.score - a.score);
+  } else if (sortBy === "stars") {
+    visible.sort((a, b) => b.max_total_stars - a.max_total_stars);
+  } else {
+    visible.sort((a, b) => b.score - a.score);
+  }
+
+  $("#count").textContent =
+    `显示 ${visible.length} / 共 ${projects.length} 个项目（统计 ${(meta.files || []).length} 天）`;
+
+  if (!visible.length) {
+    list.innerHTML = `<div class="empty">没有符合条件的项目</div>`;
+    return;
+  }
+  list.innerHTML = visible.map((p, i) => {
+    const fav = starredAnyDay(p.url);
+    const lang = p.language && p.language !== "—"
+      ? `<span class="pill">${esc(p.language)}</span>` : "";
+    return `
+      <div class="card ${fav ? "starred" : ""}">
+        <div class="top">
+          <span class="rank">#${i + 1}</span>
+          <span class="name"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></span>
+          <span class="pill score">${p.score} 分</span>
+        </div>
+        ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
+        <div class="meta">
+          ${lang}
+          <span class="pill">⭐ ${p.max_total_stars.toLocaleString()}</span>
+          <span class="pill">上榜 ${p.appearances} 天</span>
+          <span class="pill">最佳 #${p.best_rank}</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+async function toggle(p, field) {
+  const cur = !!st(p)[field];
+  const value = !cur;
+  // 本地先更新，保证即时反馈
+  const k = keyOf(p);
+  state[k] = Object.assign({}, state[k], { [field]: value });
+  render();
+  await api("/api/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: k, field, value }),
+  });
+}
+
+function render() {
+  const onlyStar = $("#onlyStar").checked;
+  const showDeleted = $("#showDeleted").checked;
+  const list = $("#list");
+
+  const visible = projects.filter(p => {
+    const s = st(p);
+    if (s.deleted && !showDeleted) return false;
+    if (onlyStar && !s.starred) return false;
+    if (!matchesSearch(p)) return false;
+    return true;
+  });
+
+  $("#count").textContent = `显示 ${visible.length} / 共 ${projects.length}`;
+
+  if (!visible.length) {
+    list.innerHTML = `<div class="empty">没有符合条件的项目</div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map(p => {
+    const s = st(p);
+    const cls = ["card"];
+    if (s.starred) cls.push("starred");
+    if (s.deleted) cls.push("deleted-view");
+    const today = p.today_stars && p.today_stars !== "N/A"
+      ? `<span class="pill today">今日 ${esc(p.today_stars)}</span>` : "";
+    const lang = p.language && p.language !== "—"
+      ? `<span class="pill">${esc(p.language)}</span>` : "";
+    const total = p.total_stars ? `<span class="pill">⭐ ${esc(p.total_stars)}</span>` : "";
+    const tags = p.tags ? `<div class="tags">${esc(p.tags)}</div>` : "";
+    const delLabel = s.deleted ? "↩︎ 恢复" : "🗑";
+    return `
+      <div class="card ${cls.join(" ")}" data-url="${esc(p.url)}">
+        <div class="top">
+          <span class="rank">#${p.rank}</span>
+          <span class="name"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></span>
+          <span class="actions">
+            <button class="btn star ${s.starred ? "on" : ""}" data-act="star">${s.starred ? "★" : "☆"}</button>
+            <button class="btn del" data-act="del">${delLabel}</button>
+          </span>
+        </div>
+        ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
+        <div class="meta">${lang}${total}${today}</div>
+        ${tags}
+      </div>`;
+  }).join("");
+
+  list.querySelectorAll("button[data-act]").forEach(btn => {
+    btn.onclick = () => {
+      const url = btn.closest(".card").dataset.url;
+      const p = projects.find(x => x.url === url);
+      if (!p) return;
+      if (btn.dataset.act === "star") toggle(p, "starred");
+      else toggle(p, "deleted");
+    };
+  });
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+init();
+</script>
+</body>
+</html>

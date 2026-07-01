@@ -24,7 +24,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 # ── 配置 ──────────────────────────────────────────────
 OUTPUT_DIR = PROJECT_ROOT / "github-trending"
-LOG_FILE = PROJECT_ROOT / "scripts" / "github_ai_trending.log"
+LOG_FILE = PROJECT_ROOT / "scripts" / "logs" / "github_ai_trending.log"
 
 OPENAI_API_URL = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/chat/completions")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")

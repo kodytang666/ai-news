@@ -18,8 +18,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 MAIN_SCRIPT="${SCRIPT_DIR}/github_ai_trending.py"
 
-LOG_STDOUT="${SCRIPT_DIR}/github_ai_trending_stdout.log"
-LOG_STDERR="${SCRIPT_DIR}/github_ai_trending_stderr.log"
+LOG_STDOUT="${SCRIPT_DIR}/logs/github_ai_trending_stdout.log"
+LOG_STDERR="${SCRIPT_DIR}/logs/github_ai_trending_stderr.log"
 
 # 查找 Python 路径：优先 pyenv，其次系统
 find_python() {

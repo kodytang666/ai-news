@@ -1,0 +1,10 @@
+{
+  "name": "ai-news",
+  "version": "1.0.0",
+  "private": true,
+  "description": "每日抓取 GitHub Trending AI 项目生成中文日报，并提供本地渲染器",
+  "scripts": {
+    "ai_trending": "python scripts/github_ai_trending.py",
+    "preview": "python scripts/viewer.py"
+  }
+}
