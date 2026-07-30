@@ -145,6 +145,7 @@ function renderRanking() {
   const list = $("#list");
   const meta = window._rankMeta || {};
   const visible = projects.filter(p =>
+    !st(p).deleted &&
     (!onlyStar || starredAnyDay(p.url)) && matchesSearch(p));
 
   // 排序：最近上榜(按最近日期，同日按积分) / 最高积分 / 最高 Star
@@ -159,8 +160,10 @@ function renderRanking() {
     visible.sort((a, b) => b.score - a.score);
   }
 
+  const deletedCount = projects.filter(p => st(p).deleted).length;
+  const deletedHint = deletedCount ? `，已隐藏 ${deletedCount} 个` : "";
   $("#count").textContent =
-    `显示 ${visible.length} / 共 ${projects.length} 个项目（统计 ${(meta.files || []).length} 天）`;
+    `显示 ${visible.length} / 共 ${projects.length} 个项目（统计 ${(meta.files || []).length} 天${deletedHint}）`;
 
   if (!visible.length) {
     list.innerHTML = `<div class="empty">没有符合条件的项目</div>`;
@@ -171,11 +174,15 @@ function renderRanking() {
     const lang = p.language && p.language !== "—"
       ? `<span class="pill">${esc(p.language)}</span>` : "";
     return `
-      <div class="card ${fav ? "starred" : ""}">
+      <div class="card ${fav ? "starred" : ""}" data-url="${esc(p.url)}">
         <div class="top">
           <span class="rank">#${i + 1}</span>
           <span class="name"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></span>
           <span class="pill score">${p.score} 分</span>
+          <span class="actions">
+            <button class="btn star ${fav ? "on" : ""}" data-act="star">${fav ? "★" : "☆"}</button>
+            <button class="btn del" data-act="del">🗑</button>
+          </span>
         </div>
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
         <div class="meta">
@@ -186,6 +193,16 @@ function renderRanking() {
         </div>
       </div>`;
   }).join("");
+
+  list.querySelectorAll("button[data-act]").forEach(btn => {
+    btn.onclick = () => {
+      const url = btn.closest(".card").dataset.url;
+      const p = projects.find(x => x.url === url);
+      if (!p) return;
+      if (btn.dataset.act === "star") toggle(p, "starred");
+      else toggle(p, "deleted");
+    };
+  });
 }
 
 async function toggle(p, field) {
@@ -194,7 +211,7 @@ async function toggle(p, field) {
   // 本地先更新，保证即时反馈
   const k = keyOf(p);
   state[k] = Object.assign({}, state[k], { [field]: value });
-  render();
+  rerender();
   await api("/api/state", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
